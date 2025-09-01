@@ -1,0 +1,38 @@
+---
+# Creates peer + config on the host
+- name: "Provide Peers config from template"
+  vars:
+    client_file_save: True
+  template:
+    src: "wg.peer.conf"
+    dest: "/etc/wireguard/{{ item.name }}.conf"
+    owner: root
+    group: root
+    mode: "0600"
+  with_items: "{{ peers }}"
+  notify: "wireguard_reload"
+
+- name: Generate Peer config from template"
+  template:
+    src: "wg.peerAppend.conf"
+    dest: "/tmp/{{ item.name }}_peer.conf"
+  with_items: "{{ peers }}"
+
+- name: Read Peer config file content
+  command: cat /tmp/{{ item.name }}_peer.conf
+  register: peer_config_content
+  with_items: "{{ peers }}"
+
+- name: Append Peer config to WireGuard config
+  lineinfile:
+    path: /etc/wireguard/wg0.conf
+    line: "{{ item.stdout }}"
+    create: yes
+  with_items: "{{ peer_config_content.results }}"
+  notify: "wireguard_reload"
+
+- name: Clean up temporary peer config files
+  file:
+    path: "/tmp/{{ item.name }}_peer.conf"
+    state: absent
+  with_items: "{{ peers }}"

@@ -1,0 +1,17 @@
+#Peers vars for each peer
+peers:
+  - name: main
+    privateKey: private_key_peer # Change to your generated private key. Can be encrypted vis ansible-vault
+    publicKey: public_key_peer # Change to your generated public key. Can be encrypted vis ansible-vault
+    dns: 192.168.2.1 # This will redirect all DNS - request coming from client (current peer) to VPN-server itself, defined in server.yaml
+    address: 192.168.2.2/32 # Adress that is going to be used by connecting peer 
+    allowedIPs: 0.0.0.0/0 
+    mtu: 1280 # To smooth out possible latency delays
+
+# Multi - peer connections. You can add more, if needed  
+  #- name: peer2
+  #  privateKey: some_private_key
+  #  publicKey: some_public_key
+  #  dns: 10.0.0.2
+  #  address: 10.199.0.2/24
+  #  allowedIPs: 10.199.0.2/24

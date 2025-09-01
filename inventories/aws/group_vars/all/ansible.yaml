@@ -1,0 +1,3 @@
+# Common variables. Usual EC'2 user is ubuntu
+# Can be encrypted vis ansible-vault
+ansible_user: ubuntu 

@@ -1,0 +1,6 @@
+- name: Install wireguard
+  hosts: vpn
+  become: true
+  ignore_errors: true
+  roles:
+    - wireguard

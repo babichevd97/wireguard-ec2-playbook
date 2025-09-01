@@ -1,0 +1,7 @@
+# Default variables
+wg_port: 51820
+wg_internal_ip: "10.0.0.1/24"
+ip_address_prefix: "10.199.0"
+dns_servers: "8.8.8.8"
+allowed_ips: "10.0.0.2/24"
+eth: "eth0"

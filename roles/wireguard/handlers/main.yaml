@@ -1,0 +1,11 @@
+- name: "Reload wireguard"
+  listen: "wireguard_reload"
+  systemd:
+    name: "wg-quick@wg0.service"
+    state: reloaded
+
+- name: "Reload dnsmasq"
+  listen: "dnsmasq_reload"
+  systemd:
+    name: "dnsmasq.service"
+    state: reloaded

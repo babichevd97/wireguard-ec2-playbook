@@ -1,0 +1,6 @@
+---
+- include_tasks: configure_forwarding.yaml
+- include_tasks: update_pkg.yaml
+- include_tasks: wireguard.yaml
+- include_tasks: dnsmasq.yaml
+- include_tasks: create_peers.yaml

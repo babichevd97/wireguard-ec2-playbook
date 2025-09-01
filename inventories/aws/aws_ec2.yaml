@@ -1,0 +1,9 @@
+plugin: amazon.aws.aws_ec2 # Dynamic provisioning plugin definition
+regions: # Used region
+  - eu-central-1
+
+# Dynamic provisioning
+groups:
+  vpn: "'vpn' in tags.Role" # Matches 'vpn' group defined in folder to all EC2's containing tag Role='vpn'
+compose:
+  ansible_host: public_ip_address  # Map the public IP to ansible_host

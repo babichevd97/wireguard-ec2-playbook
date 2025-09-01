@@ -1,0 +1,133 @@
+#!/bin/bash
+# https://github.com/complexorganizations/wireguard-manager - based on this script
+
+wg_config="/etc/wireguard/wg0.conf"
+wg_client_path="/opt/wireguard/clients"
+WG_BACKUP="/opt/wireguard/backup-wg.sh"
+wg_pub_nic="wg0"
+wg_port={{ wg_port }}
+dns_servers={{ dns_servers }}
+allowed_ips={{ allowed_ips }}
+last_ip=$(grep "/32" ${wg_config} | tail -n1 | awk '{print $3}' | cut -d "/" -f 1 | cut -d "." -f 4)
+next_ip=$((last_ip + 2))
+server_private_key=$(grep "PrivateKey" $wg_config | awk '{print $3}')
+server_public_key="$(echo "${server_private_key}" | wg pubkey)"
+server_external_ip="$(cat /opt/wireguard/external-ip)"
+client_private_key=$(wg genkey)
+client_public_key=$(echo "${client_private_key}" | wg pubkey)
+
+function wireguard-settings() {
+    echo "What do you want to do?"
+    echo "   1) Show WireGuard"
+    echo "   2) Start WireGuard"
+    echo "   3) Stop WireGuard"
+    echo "   4) Restart WireGuard"
+    echo "   5) Add WireGuard Peer (client)"
+    echo "   6) Remove WireGuard Peer (client)"
+    echo "   7) Generate QR-code peer wich you need "
+    echo "   8) Backup wireguard"
+    until [[ "${WIREGUARD_OPTIONS}" =~ ^[0-9]+$ ]] && [ "${WIREGUARD_OPTIONS}" -ge 1 ] && [ "${WIREGUARD_OPTIONS}" -le 15 ]; do
+      read -rp "Select an Option [1-8]:" -e -i "" WIREGUARD_OPTIONS
+    done
+    case ${WIREGUARD_OPTIONS} in
+    1) #WG Show
+        wg show
+      ;;
+    2) # Enable & Start WG
+      if pgrep systemd-journal; then
+        systemctl enable wg-quick@${wg_pub_nic}
+        systemctl start wg-quick@${wg_pub_nic}
+      else
+        service wg-quick@${wg_pub_nic} enable
+        service wg-quick@${wg_pub_nic} start
+      fi
+      ;;
+    3) # Disable & Stop WG
+      if pgrep systemd-journal; then
+        systemctl disable wg-quick@${wg_pub_nic}
+        systemctl stop wg-quick@${wg_pub_nic}
+      else
+        service wg-quick@${wg_pub_nic} disable
+        service wg-quick@${wg_pub_nic} stop
+      fi
+      ;;
+    4) # Restart WG
+      if pgrep systemd-journal; then
+        systemctl restart wg-quick@${wg_pub_nic}
+      else
+        service wg-quick@${wg_pub_nic} restart
+      fi
+      ;;
+    5) # Add new peer WG
+      if [ -z "${username}" ]; then
+        echo "Введите имя нового пользователя"
+        read -rp "New client peer:" -e -i "" username
+      fi
+      if [ -z "${username}" ]; then
+        username="$(openssl rand -hex 15)"
+      fi
+cat <<EOF > ${wg_client_path}/${username}.conf
+[Interface]
+PrivateKey = $client_private_key
+Address = {{ ip_address_prefix }}.$next_ip/32
+DNS = $dns_servers
+
+[Peer]
+PublicKey = $server_public_key
+AllowedIPs = $allowed_ips
+Endpoint = $server_external_ip:$wg_port
+PersistentKeepalive = 25
+EOF
+echo "Add new user in wg config"
+
+cat <<EOF >> ${wg_config}
+# ${username} start
+[Peer]
+# friendly name label for wireguard exporter
+# friendly_name = ${username}
+PublicKey = $client_public_key
+AllowedIPs =  {{ ip_address_prefix }}.$next_ip/32
+# ${username} end
+EOF
+      # Service Restart
+      if pgrep systemd-journal; then
+        systemctl reenable wg-quick@${wg_pub_nic}
+        systemctl restart wg-quick@${wg_pub_nic}
+      else
+        service wg-quick@${wg_pub_nic} enable
+        service wg-quick@${wg_pub_nic} restart
+      fi
+      echo "Backing up new configs"
+      $WG_BACKUP
+      echo "Backup finished\n-------------"
+      cat ${wg_client_path}/${username}.conf
+      ;;
+
+    6) # Delete peer
+      echo "Which WireGuard peer would you like to remove?"
+      grep start ${wg_config} | awk '{print $2}'
+      read -rp "Peer's name:" REMOVECLIENT
+      CLIENTKEY=$(sed -n "/\# ${REMOVECLIENT} start/,/\# ${REMOVECLIENT} end/p" ${wg_config} | grep PublicKey | awk '{print $3}')
+      wg set ${wg_pub_nic} peer "${CLIENTKEY}" remove
+      sed -i "/\# ${REMOVECLIENT} start/,/\# ${REMOVECLIENT} end/d" ${wg_config}
+      if [ -f "${wg_client_path}/${REMOVECLIENT}.conf" ]; then
+        rm -f ${wg_client_path}/"${REMOVECLIENT}".conf
+      fi
+      echo "Backing up new configs"
+      $WG_BACKUP
+      echo "Backup finished\n-------------"
+      ;;
+    7) # Gen QR for new peer
+      echo "Which WireGuard peer would you like to generate a QR code for?"
+      grep start ${wg_config} | awk '{print $2}'
+      read -rp "Peer's name:" VIEW_CLIENT_INFO
+      if [ -f "${wg_client_path}/${VIEW_CLIENT_INFO}.conf" ]; then
+        qrencode -t ansiutf8 < ${wg_client_path}/${VIEW_CLIENT_INFO}.conf
+      fi
+      ;;
+    8) # Back wireguard
+      $WG_BACKUP
+      ;;
+  esac
+}
+wireguard-settings

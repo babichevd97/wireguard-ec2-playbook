@@ -1,0 +1,35 @@
+[Interface]
+Address = {{ wg_internal_ip }}
+ListenPort = {{ wg_port }}
+PrivateKey = {{ PrivateKey }}
+PostUp = sysctl -w net.ipv4.ip_forward=1
+
+# FORWARD wg0 <-> eth0
+PostUp = iptables -I FORWARD -i %i -o eth0 -j ACCEPT
+PostUp = iptables -I FORWARD -o %i -m state --state RELATED,ESTABLISHED -j ACCEPT
+
+# NAT
+PostUp = iptables -t nat -I POSTROUTING -o eth0 -j MASQUERADE
+
+# MSS clamp
+PostUp = iptables -t mangle -I FORWARD -p tcp --tcp-flags SYN,RST SYN -o eth0 -j TCPMSS --clamp-mss-to-pmtu
+
+# UFW
+PostUp = ufw route allow in on %i out on eth0
+
+# catch DNS from client -> local 53 (dnsmasq)
+PostUp = iptables -t nat -I PREROUTING -i %i -p udp --dport 53 -j REDIRECT --to-ports 53
+PostUp = iptables -t nat -I PREROUTING -i %i -p tcp --dport 53 -j REDIRECT --to-ports 53
+PostUp = iptables -I INPUT -i %i -p udp --dport 53 -j ACCEPT
+PostUp = iptables -I INPUT -i %i -p tcp --dport 53 -j ACCEPT
+
+# --- reverse rules ---
+PreDown = iptables -D FORWARD -i %i -o eth0 -j ACCEPT
+PreDown = iptables -D FORWARD -o %i -m state --state RELATED,ESTABLISHED -j ACCEPT
+PreDown = iptables -t nat -D POSTROUTING -o eth0 -j MASQUERADE
+PreDown = iptables -t mangle -D FORWARD -p tcp --tcp-flags SYN,RST SYN -o eth0 -j TCPMSS --clamp-mss-to-pmtu
+PreDown = ufw route delete allow in on %i out on eth0
+PreDown = iptables -D INPUT -i %i -p udp --dport 53 -j ACCEPT
+PreDown = iptables -D INPUT -i %i -p tcp --dport 53 -j ACCEPT
+PreDown = iptables -t nat -D PREROUTING -i %i -p udp --dport 53 -j REDIRECT --to-ports 53
+PreDown = iptables -t nat -D PREROUTING -i %i -p tcp --dport 53 -j REDIRECT --to-ports 53

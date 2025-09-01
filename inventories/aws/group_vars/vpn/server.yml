@@ -1,0 +1,8 @@
+#Server-side variables
+keepAlives: 25 # Server-side number of connections that can be kept alive
+wg_internal_ip: "192.168.2.1/24" # VPN-serevr ip
+wg_port: 51820 # Used wireguard port
+eth: "eth0" # EC2 interface used to let traffik go through. External, internet access
+
+PrivateKey: private_key_server # Change to your generated private key. Can be encrypted vis ansible-vault
+publicKey: public_key_server  # Change to your generated public key. Can be encrypted vis ansible-vault

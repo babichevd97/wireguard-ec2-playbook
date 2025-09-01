@@ -1,0 +1,25 @@
+---
+# Installs dnsmasq to redirect all DNS requests from clients to AWS 169.254.169.253 Route53 resolver
+# As a result generates /etc/dnsmasq.d/dnsmasq.conf file
+
+- name: Install dnsmasq
+  ansible.builtin.apt:
+    name: dnsmasq
+    state: present
+  tags: dnsmasq
+
+- name: Copy dnsmasq config
+  ansible.builtin.template:
+    src: dnsmasq.conf.j2
+    dest: /etc/dnsmasq.d/dnsmasq.conf
+    owner: root
+    group: root
+    mode: "0600"
+  tags: dnsmasq
+
+- name: Start and enable dnsmasq
+  ansible.builtin.systemd:
+    name: dnsmasq.service
+    state: started
+    enabled: true
+  tags: dnsmasq
